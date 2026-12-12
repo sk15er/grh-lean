@@ -1,0 +1,53 @@
+name: Find unused code
+
+on: workflow_dispatch   # run it by hand from the Actions tab
+
+jobs:
+  unused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    defaults:
+      run:
+        working-directory: grh-compact
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add swap (helps with low RAM)
+        run: |
+          sudo fallocate -l 8G /swap-extra
+          sudo chmod 600 /swap-extra
+          sudo mkswap /swap-extra
+          sudo swapon /swap-extra
+
+      - name: Install Lean
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Restore earlier build
+        uses: actions/cache/restore@v4
+        with:
+          path: grh-compact/.lake/build
+          key: grh-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: grh-
+
+      - name: Download Mathlib cache
+        run: lake exe cache get
+
+      - name: Build (stops after 5 hours so progress can be saved)
+        run: timeout 300m lake build
+
+      - name: Save build, even if unfinished
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: grh-compact/.lake/build
+          key: grh-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Find unused declarations
+        run: lake env lean scripts/Unused.lean
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unused
+          path: grh-compact/unused.csv
