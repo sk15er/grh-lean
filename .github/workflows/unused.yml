@@ -45,7 +45,7 @@ jobs:
           key: grh-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Find unused declarations
-        run: lake env lean scripts/Unused.lean
+        run: lake env lean scripts/Targets.lean
 
       - uses: actions/upload-artifact@v4
         with:
